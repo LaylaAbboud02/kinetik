@@ -9,7 +9,8 @@ HTML5 video, with extra tools for getting through courses and lectures faster.
 
 - **Speed control** from 0.25x to 16x
 - **Skip silence:** speeds through quiet parts, with adjustable sensitivity
-- **Per-site profiles:** save your preferred speed and skip-silence settings for a site
+- **Per-site profiles:** save your preferred speed and skip-silence settings for a site.
+  A saved skip silence starts once you click or press a key on the page
 - **A-B loop:** repeat a section until you clear it
 - **Timestamped notes:** save a note at any moment and click it to jump back
 - **Customizable keyboard shortcuts**
