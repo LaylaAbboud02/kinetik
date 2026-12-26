@@ -35,7 +35,7 @@ export const ACTIONS: ShortcutAction[] = [
   { id: 'note', label: 'Add note' },
 ];
 
-/** Defaults mirror Video Speed Controller, per CLAUDE.md §2. */
+/** Defaults mirror Video Speed Controller, so switchers keep their habits. */
 export const DEFAULT_BINDINGS: Bindings = {
   speedDown: 'KeyS',
   speedUp: 'KeyD',

@@ -3,7 +3,7 @@
 // model consistent — if the popup and content script disagree on a message
 // shape, that's a whole class of bugs we want the compiler to catch for us.
 
-// --- Speed constants (free tier, fully uncapped per spec) ---------------
+// --- Speed constants -----------------------------------------------------
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 16;
 export const DEFAULT_SPEED = 1.0;
@@ -13,8 +13,7 @@ export const KEYBOARD_SPEED_STEP = 0.25;
 // --- Message protocol ----------------------------------------------------
 // A discriminated union: every message has a literal `type`, so TypeScript can
 // narrow to the right payload once you check `msg.type`. This is the central
-// definition; later build steps add more variants here (skip silence, loops,
-// notes, license checks). For step 1 we only need speed control.
+// definition; add new message types here.
 export type Message =
   | { type: 'SET_SPEED'; speed: number }
   | { type: 'GET_SPEED' }
@@ -35,9 +34,9 @@ export interface GetSpeedResponse {
   speed: number;
 }
 
-// --- Per-site profiles (storage layer, build step 2) --------------------
+// --- Per-site profiles --------------------
 // A saved set of preferences for one domain. `skipSilence` and
-// `silenceThreshold` are used by Skip Silence (step 3); they live in the model
+// `silenceThreshold` are used by Skip Silence; they live in the model
 // now so the stored shape doesn't have to change (and migrate) later.
 export interface SiteProfile {
   speed: number;
@@ -52,7 +51,7 @@ export const DEFAULT_PROFILE: SiteProfile = {
   silenceThreshold: 0.02,
 };
 
-// --- Skip Silence (build step 3) ---------------------------------------
+// --- Skip Silence ---------------------------------------
 /** Amplitude at or below which audio counts as silence (0–1 scale). */
 export const DEFAULT_SILENCE_THRESHOLD = 0.02;
 /** How long silence must persist before we speed up (ms). */
@@ -72,7 +71,7 @@ export interface SkipSilenceState {
   amplitude: number;
 }
 
-// --- A-B Loop (build step 4a) ------------------------------------------
+// --- A-B Loop ------------------------------------------
 /** Loop state as sent to the popup. Mirrors ABLoop in utils/loop.ts. */
 export interface LoopState {
   pointA: number | null;
@@ -80,7 +79,7 @@ export interface LoopState {
   enabled: boolean;
 }
 
-// --- Timestamped Notes (build step 4b) ---------------------------------
+// --- Timestamped Notes ---------------------------------
 /** A short note attached to a moment in a specific video. */
 export interface VideoNote {
   id: string;
@@ -96,7 +95,7 @@ export interface NotesState {
   notes: VideoNote[];
 }
 
-// --- Per-site profiles (build step 5a) ---------------------------------
+// --- Per-site profiles ---------------------------------
 /** What the popup needs to render its "this site" section. */
 export interface SiteContext {
   hostKey: string;

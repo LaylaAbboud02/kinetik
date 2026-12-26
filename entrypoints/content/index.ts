@@ -54,9 +54,8 @@ export default defineContentScript({
   allFrames: true,
   main() {
     // --- In-memory state -------------------------------------------------
-    // userSpeed lives only for this page load. Free tier intentionally does
-    // NOT persist speed — every new page/video starts at 1x. Persistence is a
-    // Pro feature (per-site profiles) handled in a later build step.
+    // userSpeed lives only for this page load. Every new page/video starts at
+    // 1x unless the site has a saved profile.
     //
     // Two distinct notions of speed, deliberately kept apart:
     //   - userSpeed: what the USER chose (slider/keyboard). Source of truth.
@@ -115,8 +114,8 @@ export default defineContentScript({
       setEffectiveRate(userSpeed);
     }
 
-    // --- Skip Silence state (ephemeral this step) ------------------------
-    // Not persisted: per-site persistence is a Pro behavior gated in step 5.
+    // --- Skip Silence state (ephemeral) ------------------------
+    // Only persisted when the user saves a profile for the site.
     let skipSilenceEnabled = false;
     let silenceThreshold = DEFAULT_SILENCE_THRESHOLD;
 
@@ -127,7 +126,7 @@ export default defineContentScript({
       restore: restoreUserSpeed,
     };
 
-    // --- A-B Loop state (ephemeral, per CLAUDE.md §5) --------------------
+    // --- A-B Loop state (ephemeral) --------------------
     let loop: ABLoop = EMPTY_LOOP;
     let detachLoop: (() => void) | null = null;
 

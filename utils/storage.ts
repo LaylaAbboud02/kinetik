@@ -17,7 +17,7 @@ export async function getProfile(host: string): Promise<SiteProfile | null> {
   return all[host] ?? null;
 }
 
-/** Every saved profile, keyed by host. For the options page (step 6). */
+/** Every saved profile, keyed by host. For the options page. */
 export async function getAllProfiles(): Promise<Record<string, SiteProfile>> {
   return siteProfiles.getValue();
 }

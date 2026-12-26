@@ -3,7 +3,7 @@ import { defineConfig } from 'wxt';
 // WXT reads this to generate the Manifest V3 manifest.json and wire up
 // entrypoints. Permissions are kept to the minimum the code actually uses —
 // host access comes from the content script's `matches`, and we add capability
-// permissions only as build steps need them.
+// permissions only when a feature needs them.
 export default defineConfig({
   manifest: {
     name: 'Kinetik',

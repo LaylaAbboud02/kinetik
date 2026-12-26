@@ -2,7 +2,7 @@ import { storage } from 'wxt/utils/storage';
 import type { VideoNote } from './types';
 
 // All notes, keyed by videoKey. Stored in `local` rather than `sync` because
-// notes can grow well past sync's per-item quota (CLAUDE.md §3). A single map
+// notes can grow well past sync's per-item quota. A single map
 // mirrors the site-profiles design and makes "show every note" trivial later.
 const videoNotes = storage.defineItem<Record<string, VideoNote[]>>(
   'local:videoNotes',

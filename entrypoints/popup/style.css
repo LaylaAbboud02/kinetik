@@ -220,18 +220,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Reserved for step 7 (licensing): markup is in place but hidden until then,
-   so gating needs no layout changes. */
-.pro {
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-}
-
 
 /* --- Speed -------------------------------------------------------------- */
 
