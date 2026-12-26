@@ -11,6 +11,6 @@ import { WxtVitest } from 'wxt/testing';
 // satisfies tsc; it has no runtime effect (tests and build both pass).
 export default defineConfig({
   plugins: [WxtVitest() as never],
-  // e2e/ holds Playwright tests, which Vitest would otherwise try to run.
-  test: { exclude: [...configDefaults.exclude, 'e2e/**'] },
+  // e2e/ and smoke/ hold Playwright tests, which Vitest would otherwise run.
+  test: { exclude: [...configDefaults.exclude, 'e2e/**', 'smoke/**'] },
 });
