@@ -129,3 +129,31 @@ test('when the video in use is removed, another takes over', async ({
   await page.keyboard.press('d');
   await expectRate(left, 1.25);
 });
+
+for (const file of ['two-videos.html', 'two-players.html']) {
+  test(`${file}: each video has its own notes`, async ({
+    openVideo,
+    openPopup,
+  }) => {
+    const page = await openVideo(file);
+    await page.mouse.click(2, 400);
+    const addNote = async (text: string) => {
+      await page.keyboard.press('n');
+      await page.keyboard.type(text);
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Note saved')).toBeVisible();
+    };
+
+    await addNote('on the first');
+    await start(page, 1);
+    await addNote('on the second');
+    let popup = await openPopup();
+    await expect(popup.locator('.note__text')).toHaveText(['on the second']);
+    await popup.close();
+
+    // Still apart after a reload.
+    await openVideo(file);
+    popup = await openPopup();
+    await expect(popup.locator('.note__text')).toHaveText(['on the first']);
+  });
+}

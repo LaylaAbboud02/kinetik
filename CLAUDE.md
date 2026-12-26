@@ -19,7 +19,8 @@ propose a fix. Don't silently work around it.
 - **Per-site profiles:** saved from the popup, applied automatically, managed in
   the options page. Sites with no saved profile start at 1x.
 - **A-B loop:** repeats a section. Kept in memory only, cleared on reload.
-- **Timestamped notes:** saved per video. Clicking a note jumps to its time.
+- **Timestamped notes:** saved per video, including each of several on one
+  page. Clicking a note jumps to its time.
 - **Several videos on a page:** the controls follow the one last played or
   clicked. Speed and skip silence go with it, and a loop is cleared. A muted
   video that starts by itself doesn't take over.
@@ -62,6 +63,7 @@ utils/                 shared logic, with *.test.ts beside the source
   silence.ts, loop.ts  pure logic for skip silence and loops
   host-key.ts          identifies a site, for profiles
   video-key.ts         identifies one video, for notes
+  note-media.ts        tells apart the videos on one page, for notes
 e2e/                   Playwright tests, run against the built extension
   fixtures.ts          loads the extension, opens the popup and options
   site/                fixture pages and clips, served by server.ts
