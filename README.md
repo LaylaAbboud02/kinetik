@@ -67,6 +67,7 @@ npm test         # unit tests
 npm run compile  # type check
 npm run build    # production build
 npm run test:e2e # build, then test it in a real browser
+npm run test:smoke # build, then check a few public sites
 ```
 
 The browser tests need Playwright's Chromium. Install it once with

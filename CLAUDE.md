@@ -63,6 +63,7 @@ utils/                 shared logic, with *.test.ts beside the source
   host-key.ts          identifies a site, for profiles
   video-key.ts         identifies one video, for notes
 e2e/                   Playwright tests, run against the built extension
+smoke/                 the same, against a few public sites
   fixtures.ts          loads the extension, opens the popup and options
   site/                fixture pages and clips, served by server.ts
 scripts/               icon generator, test clip generator
@@ -97,12 +98,12 @@ code belongs in `utils/`.
 ## Status and next steps
 
 Done: all features above, the options page, icons, the popup redesign,
-README, MIT license, and browser tests on local fixture pages in CI.
+README, MIT license, browser tests on local fixture pages in CI, and weekly
+smoke checks on public sites.
 
-1. **Next: scheduled smoke checks on public sites** (see below).
-2. Optional: a list of saved notes across all videos in the options page. The
+1. Optional: a list of saved notes across all videos in the options page. The
    popup only shows the current video's notes.
-3. Final polish, Chrome Web Store listing and privacy policy.
+2. Final polish, Chrome Web Store listing and privacy policy.
 
 ## Testing
 
@@ -115,9 +116,9 @@ Playwright tests run against the built extension:
    video, one in an open shadow root, one in an iframe, several on one page, one
    swapped without a page reload, and a clip with a silent gap. New features
    need a test here.
-2. **Smoke checks on a few public sites, on a schedule (not built yet).** These
-   must never block a PR: ads, consent banners and bot detection make them
-   unreliable.
+2. **Smoke checks on a few public sites, weekly (`npm run test:smoke`, in
+   `smoke/`).** These must never block a PR: ads, consent banners and bot
+   detection make them unreliable.
 
 Playwright can't attach to the real toolbar popup, so the tests open the popup
 page in a background tab. Clips are WebM because Playwright's Chromium can't
