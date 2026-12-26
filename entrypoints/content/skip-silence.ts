@@ -12,6 +12,11 @@ import { SILENCE_SKIP_RATE, SILENCE_SUSTAIN_MS } from '@/utils/types';
 // place.
 
 let audioContext: AudioContext | null = null;
+// A video can be routed into Web Audio only once, and stays routed. Closing the
+// context would leave it silent, so one context lives as long as the page and
+// each video keeps its nodes for when the user comes back to it.
+const analysers = new WeakMap<HTMLVideoElement, AnalyserNode>();
+/** The connected video we're listening to, if any. */
 let analyser: AnalyserNode | null = null;
 // Annotated with the explicit ArrayBuffer type param: TypeScript 6 types
 // typed arrays by their backing buffer, and getFloatTimeDomainData requires
@@ -27,22 +32,29 @@ export function checkSupport(video: HTMLVideoElement) {
 }
 
 /**
- * Build MediaElementSource -> Analyser -> Destination.
+ * Build MediaElementSource -> Analyser -> Destination, and listen to it.
  * WARNING: this cannot be undone. Only call after checkSupport passes (or the
  * user explicitly opts in).
  */
 export function connect(video: HTMLVideoElement): void {
-  if (audioContext) return; // only ever connect once per element
-  audioContext = new AudioContext();
-  const source = audioContext.createMediaElementSource(video);
-  analyser = audioContext.createAnalyser();
-  analyser.fftSize = 2048;
-  sampleBuffer = new Float32Array(analyser.fftSize);
+  audioContext ??= new AudioContext();
+  analyser = analysers.get(video) ?? null;
+  if (!analyser) {
+    const source = audioContext.createMediaElementSource(video);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
 
-  // Connecting through to the destination is MANDATORY — without it the
-  // video's audio is routed into the graph and never reaches the speakers.
-  source.connect(analyser);
-  analyser.connect(audioContext.destination);
+    // Connecting through to the destination is MANDATORY — without it the
+    // video's audio is routed into the graph and never reaches the speakers.
+    source.connect(analyser);
+    analyser.connect(audioContext.destination);
+    analysers.set(video, analyser);
+  }
+  sampleBuffer ??= new Float32Array(analyser.fftSize);
+}
+
+export function isConnected(video: HTMLVideoElement): boolean {
+  return analysers.has(video);
 }
 
 /** Current RMS amplitude (0–1), or 0 if not connected. */
@@ -99,24 +111,7 @@ export function setThreshold(threshold: number): void {
   gate?.setThreshold(threshold);
 }
 
-/**
- * Fully tear the audio graph down so a DIFFERENT video element can be connected
- * later. `connect()` only ever runs once per AudioContext, and the context is
- * bound to the element it was created for — so without this, once a site swaps
- * in a new <video> element, skip silence would stay wired to the dead one.
- *
- * The MediaElementSource connection itself can't be undone, but closing the
- * context releases it and lets a fresh one be built for the new element.
- */
-export function teardown(): void {
-  if (loopTimer !== undefined) {
-    clearInterval(loopTimer);
-    loopTimer = undefined;
-  }
-  gate = null;
-  skipping = false;
-  if (audioContext) void audioContext.close();
-  audioContext = null;
+/** Stop listening to the current video. Its audio keeps playing. */
+export function release(): void {
   analyser = null;
-  sampleBuffer = null;
 }
