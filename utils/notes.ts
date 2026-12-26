@@ -1,5 +1,5 @@
 import { storage } from 'wxt/utils/storage';
-import type { VideoNote } from './types';
+import type { NoteMedia, VideoNote } from './types';
 
 // All notes, keyed by videoKey. Stored in `local` rather than `sync` because
 // notes can grow well past sync's per-item quota. A single map
@@ -22,6 +22,7 @@ export async function addNote(
   videoKey: string,
   timestamp: number,
   text: string,
+  media?: NoteMedia,
 ): Promise<VideoNote> {
   const note: VideoNote = {
     id: crypto.randomUUID(),
@@ -29,6 +30,7 @@ export async function addNote(
     timestamp,
     text,
     createdAt: Date.now(),
+    media,
   };
   const all = await videoNotes.getValue();
   const existing = all[videoKey] ?? [];

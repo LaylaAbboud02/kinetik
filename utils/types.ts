@@ -80,6 +80,12 @@ export interface LoopState {
 }
 
 // --- Timestamped Notes ---------------------------------
+/** Which of a page's videos a note was taken on. See utils/note-media.ts. */
+export interface NoteMedia {
+  src: string;
+  index: number;
+}
+
 /** A short note attached to a moment in a specific video. */
 export interface VideoNote {
   id: string;
@@ -87,6 +93,7 @@ export interface VideoNote {
   timestamp: number; // seconds into the video
   text: string;
   createdAt: number; // Date.now()
+  media?: NoteMedia; // missing on notes saved by older versions
 }
 
 /** What the popup needs to render the notes list. */

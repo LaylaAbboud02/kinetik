@@ -18,6 +18,7 @@ import * as skipSilence from './skip-silence';
 import * as abLoop from './ab-loop';
 import { promptForNote } from './note-input';
 import { getVideoKey } from '@/utils/video-key';
+import { mediaSource, notesForVideo } from '@/utils/note-media';
 import { getNotes, addNote, deleteNote } from '@/utils/notes';
 import { getHostKey } from '@/utils/host-key';
 import { getProfile, saveProfile, deleteProfile } from '@/utils/storage';
@@ -204,6 +205,13 @@ export default defineContentScript({
       }
     }
 
+    /** Every video on the page, for telling their notes apart. */
+    function pageSources(): { videos: HTMLVideoElement[]; sources: string[] } {
+      const videos = findVideosDeep();
+      const sources = videos.map((v) => mediaSource(v.currentSrc || v.src));
+      return { videos, sources };
+    }
+
     /**
      * One press of N: pause, collect a note, save it, resume.
      * Playback resumes only if it was actually playing beforehand.
@@ -212,6 +220,10 @@ export default defineContentScript({
       if (!video) return;
       const timestamp = video.currentTime;
       const el = video;
+      // Read now: the page can change while the user types.
+      const { videos, sources } = pageSources();
+      const index = videos.indexOf(el);
+      const media = { src: sources[index] ?? '', index };
       const wasPlaying = !el.paused;
       if (wasPlaying) el.pause();
 
@@ -221,7 +233,7 @@ export default defineContentScript({
         // invoked with `void`, so an unhandled rejection would vanish and the
         // note would silently fail to save.
         try {
-          await addNote(getVideoKey(), timestamp, text);
+          await addNote(getVideoKey(), timestamp, text, media);
           flashMessage(`Note saved ${formatTime(timestamp)}`);
         } catch (error) {
           console.error('[Kinetik] failed to save note', error);
@@ -613,9 +625,12 @@ export default defineContentScript({
           return;
         case 'GET_NOTES': {
           const videoKey = getVideoKey();
+          const notes = await getNotes(videoKey);
+          const { videos, sources } = pageSources();
+          const current = video ? videos.indexOf(video) : -1;
           return {
             videoKey,
-            notes: await getNotes(videoKey),
+            notes: notesForVideo(notes, sources, current),
           } satisfies NotesState;
         }
         case 'DELETE_NOTE':
