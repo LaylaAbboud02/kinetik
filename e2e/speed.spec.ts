@@ -41,23 +41,18 @@ test('speed stays between 0.25x and 16x', async ({ openVideo }) => {
   await expectRate(video, 16);
 });
 
-// Known bug: the slider counts in steps of 0.1 from 0.25, so it stops at 15.95
-// and skips whole numbers. Remove `.fail` once it's fixed.
-test.fail('the popup slider reaches 2x and 16x', async ({
+test('the popup slider reaches whole speeds and 16x', async ({
   openVideo,
   openPopup,
 }) => {
-  await openVideo('video.html');
+  const page = await openVideo('video.html');
   const slider = (await openPopup()).getByRole('slider', {
     name: 'Playback speed',
   });
-  const reachable = await slider.evaluate((el: HTMLInputElement) =>
-    ['2', '16'].map((speed) => {
-      el.value = speed;
-      return el.value;
-    }),
-  );
-  expect(reachable).toEqual(['2', '16']);
+  for (const speed of [2, 16]) {
+    await slider.fill(String(speed));
+    await expectRate(videoIn(page), speed);
+  }
 });
 
 test('popup opens showing the current speed', async ({
