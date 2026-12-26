@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Video in a cross-origin iframe</title>
+  </head>
+  <body>
+    <p>The player is embedded from another origin, as on Microsoft Learn.</p>
+    <iframe width="400" height="260"></iframe>
+    <script>
+      const player = new URL("/video.html", location.href);
+      player.hostname = "127.0.0.1";
+      document.querySelector("iframe").src = player.href;
+    </script>
+  </body>
+</html>

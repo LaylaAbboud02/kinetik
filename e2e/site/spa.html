@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Single-page site</title>
+  </head>
+  <body>
+    <main><p>No video until a lesson is opened.</p></main>
+    <script>
+      const main = document.querySelector("main");
+      let lesson = 0;
+
+      function createVideo() {
+        const video = document.createElement("video");
+        video.width = 320;
+        video.height = 180;
+        video.src = `/media/tone.webm?lesson=${++lesson}`;
+        return video;
+      }
+
+      // The ways real sites change video without a page load.
+      window.replaceElement = () => main.replaceChildren(createVideo());
+      window.replaceSource = () => {
+        main.querySelector("video").src = `/media/tone.webm?lesson=${++lesson}`;
+      };
+      window.insertInShadowRoot = () => {
+        main.replaceChildren(document.createElement("div"));
+        const root = main.firstChild.attachShadow({ mode: "open" });
+        // Later than the host, so no light-DOM mutation announces the video.
+        setTimeout(() => root.append(createVideo()), 200);
+      };
+    </script>
+  </body>
+</html>
