@@ -83,6 +83,8 @@ code belongs in `utils/`.
 - **Skip silence audio.** `AudioContext` needs a user gesture to start.
   Connecting cross-origin media can mute it, so that case is detected and
   reported as unsupported.
+  A saved profile must never connect audio before the user has interacted with
+  the page, or connect cross-origin media.
 - **Note text is user input.** Render it with `textContent`, never `innerHTML`.
 - **Messages** use the discriminated union in `utils/types.ts`. Add new message
   types there.

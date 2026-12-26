@@ -115,7 +115,8 @@ export default defineContentScript({
     }
 
     // --- Skip Silence state (ephemeral) ------------------------
-    // Only persisted when the user saves a profile for the site.
+    // Only persisted when the user saves a profile for the site, and restored
+    // from it below.
     let skipSilenceEnabled = false;
     let silenceThreshold = DEFAULT_SILENCE_THRESHOLD;
 
@@ -125,6 +126,41 @@ export default defineContentScript({
       setRate: setEffectiveRate,
       restore: restoreUserSpeed,
     };
+
+    // Set while the site's profile asks for skip silence but it isn't safe to
+    // start yet.
+    let skipSilencePending = false;
+
+    async function enableSkipSilence(el: HTMLVideoElement): Promise<void> {
+      skipSilencePending = false;
+      skipSilence.connect(el);
+      await skipSilence.resume();
+      // A new video may have replaced this one while we waited.
+      if (video !== el) return;
+      skipSilence.start(silenceThreshold, skipSilenceHooks);
+      skipSilenceEnabled = true;
+    }
+
+    /**
+     * Turn on skip silence for a saved profile, once that can't break playback:
+     *   - Before the user has interacted with the page, an AudioContext stays
+     *     suspended, and routing the video into it would silence the video.
+     *   - Cross-origin media is never connected automatically, because it would
+     *     be muted until reload. That needs the popup's confirmation.
+     * Called again on each event that could change either answer.
+     */
+    function startPendingSkipSilence(): void {
+      if (!skipSilencePending || !video) return;
+      if (!navigator.userActivation.hasBeenActive) return;
+      if (skipSilence.checkSupport(video) !== 'safe') return;
+      void enableSkipSilence(video).catch((error) => {
+        console.error('[Kinetik] failed to start skip silence', error);
+      });
+    }
+
+    // A click or key press is what gives the page user activation.
+    document.addEventListener('pointerup', startPendingSkipSilence, true);
+    document.addEventListener('keyup', startPendingSkipSilence, true);
 
     // --- A-B Loop state (ephemeral) --------------------
     let loop: ABLoop = EMPTY_LOOP;
@@ -207,7 +243,7 @@ export default defineContentScript({
 
     /**
      * Start fresh for new content: clear the loop, then apply this site's
-     * saved speed (or 1x if there is no profile).
+     * saved profile (or 1x if there is none).
      *
      * Runs for EVERY new media source, not just page load, because SPA sites
      * reuse the <video> element when navigating between videos.
@@ -223,6 +259,7 @@ export default defineContentScript({
       // the previous video's speed.
       userSpeed = DEFAULT_SPEED;
       setEffectiveRate(DEFAULT_SPEED);
+      skipSilencePending = false;
 
       void getProfile(getHostKey())
         .then((profile) => {
@@ -232,6 +269,13 @@ export default defineContentScript({
           // setEffectiveRate, not setUserSpeed: auto-apply must not flash the
           // badge. The badge is feedback for user-initiated changes only.
           setEffectiveRate(userSpeed);
+
+          silenceThreshold = profile.silenceThreshold;
+          skipSilence.setThreshold(silenceThreshold);
+          // Only ever turns it on: a profile saved without skip silence
+          // doesn't switch off what the user enabled on this page.
+          skipSilencePending = profile.skipSilence && !skipSilenceEnabled;
+          startPendingSkipSilence();
         })
         .catch((error) => {
           console.error('[Kinetik] failed to load site profile', error);
@@ -255,11 +299,16 @@ export default defineContentScript({
       el.addEventListener('loadstart', onSourceEvent);
       el.addEventListener('emptied', onSourceEvent);
       el.addEventListener('loadedmetadata', onSourceEvent);
+      // By now the source is known, so a waiting skip silence can be checked.
+      el.addEventListener('loadedmetadata', startPendingSkipSilence);
+      el.addEventListener('playing', startPendingSkipSilence);
       onSourceEvent(); // capture whatever is already loaded
       return () => {
         el.removeEventListener('loadstart', onSourceEvent);
         el.removeEventListener('emptied', onSourceEvent);
         el.removeEventListener('loadedmetadata', onSourceEvent);
+        el.removeEventListener('loadedmetadata', startPendingSkipSilence);
+        el.removeEventListener('playing', startPendingSkipSilence);
       };
     }
 
@@ -444,6 +493,7 @@ export default defineContentScript({
         case 'TOGGLE_SKIP_SILENCE': {
           if (!video) return;
           if (!message.enabled) {
+            skipSilencePending = false;
             skipSilence.stop(skipSilenceHooks);
             skipSilenceEnabled = false;
             return;
@@ -452,10 +502,7 @@ export default defineContentScript({
           // when it's safe or the user explicitly forced it.
           const safety = skipSilence.checkSupport(video);
           if (safety === 'cross-origin' && !message.force) return;
-          skipSilence.connect(video);
-          await skipSilence.resume();
-          skipSilence.start(silenceThreshold, skipSilenceHooks);
-          skipSilenceEnabled = true;
+          await enableSkipSilence(video);
           return;
         }
         case 'SET_SILENCE_THRESHOLD':
@@ -506,7 +553,8 @@ export default defineContentScript({
           // is why it saves rather than the popup writing storage directly.
           await saveProfile(getHostKey(), {
             speed: userSpeed,
-            skipSilence: skipSilenceEnabled,
+            // Still waiting to start counts as on, so saving again keeps it.
+            skipSilence: skipSilenceEnabled || skipSilencePending,
             silenceThreshold: silenceThreshold,
           });
           return;
