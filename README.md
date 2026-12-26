@@ -64,7 +64,11 @@ npm run dev      # run with live reload
 npm test         # unit tests
 npm run compile  # type check
 npm run build    # production build
+npm run test:e2e # build, then test it in a real browser
 ```
+
+The browser tests need Playwright's Chromium. Install it once with
+`npx playwright install --no-shell chromium`.
 
 Built with [WXT](https://wxt.dev/) and TypeScript. Bug reports and pull requests
 are welcome.

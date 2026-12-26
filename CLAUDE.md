@@ -59,7 +59,10 @@ utils/                 shared logic, with *.test.ts beside the source
   silence.ts, loop.ts  pure logic for skip silence and loops
   host-key.ts          identifies a site, for profiles
   video-key.ts         identifies one video, for notes
-scripts/               icon generator
+e2e/                   Playwright tests, run against the built extension
+  fixtures.ts          loads the extension, opens the popup and options
+  site/                fixture pages and clips, served by server.ts
+scripts/               icon generator, test clip generator
 public/                icons
 ```
 
@@ -87,26 +90,30 @@ code belongs in `utils/`.
 ## Status and next steps
 
 Done: all features above, the options page, icons, the popup redesign,
-README and MIT license.
+README, MIT license, and browser tests on local fixture pages in CI.
 
-1. **Next: automated browser tests with Playwright** (see below). Do this before
-   new features, so every later PR is checked automatically.
+1. **Next: scheduled smoke checks on public sites** (see below).
 2. Optional: a list of saved notes across all videos in the options page. The
    popup only shows the current video's notes.
 3. Final polish, Chrome Web Store listing and privacy policy.
 
 ## Testing
 
-`npm test`, `npm run compile` and `npm run build` must pass before a PR is opened.
+`npm test`, `npm run compile` and `npm run test:e2e` must pass before a PR is
+opened. `test:e2e` runs the production build first.
 
-Playwright tests (not built yet) should run against the built extension:
+Playwright tests run against the built extension:
 
-1. **Local fixture pages, on every PR in GitHub Actions.** Cover a normal video,
-   one in an open shadow root, one in an iframe, one swapped without a page
-   reload, and a clip with silent gaps. Exercise speed, shortcuts, profiles,
-   A-B loop, notes and skip silence.
-2. **Smoke checks on a few public sites, on a schedule.** These must never block
-   a PR: ads, consent banners and bot detection make them unreliable.
+1. **Local fixture pages, on every PR in GitHub Actions.** They cover a normal
+   video, one in an open shadow root, one in an iframe, one swapped without a
+   page reload, and a clip with a silent gap. New features need a test here.
+2. **Smoke checks on a few public sites, on a schedule (not built yet).** These
+   must never block a PR: ads, consent banners and bot detection make them
+   unreliable.
+
+Playwright can't attach to the real toolbar popup, so the tests open the popup
+page in a background tab. Clips are WebM because Playwright's Chromium can't
+decode H.264.
 
 Use Playwright's bundled Chromium (`channel: 'chromium'`) with a persistent
 context; branded Chrome no longer accepts the flags that side-load extensions.

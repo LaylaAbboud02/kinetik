@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Video file from another origin</title>
+  </head>
+  <body>
+    <video width="320" height="180"></video>
+    <script>
+      const media = new URL("/media/tone.webm", location.href);
+      media.hostname = "127.0.0.1";
+      document.querySelector("video").src = media.href;
+    </script>
+  </body>
+</html>

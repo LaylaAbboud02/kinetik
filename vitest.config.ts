@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { WxtVitest } from 'wxt/testing';
 
 // WxtVitest wires up WXT's module resolution and swaps in an in-memory
@@ -11,4 +11,6 @@ import { WxtVitest } from 'wxt/testing';
 // satisfies tsc; it has no runtime effect (tests and build both pass).
 export default defineConfig({
   plugins: [WxtVitest() as never],
+  // e2e/ holds Playwright tests, which Vitest would otherwise try to run.
+  test: { exclude: [...configDefaults.exclude, 'e2e/**'] },
 });

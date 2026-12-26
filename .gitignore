@@ -5,6 +5,10 @@ node_modules/
 .output/
 .wxt/
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Logs / OS noise
 *.log
 .DS_Store
