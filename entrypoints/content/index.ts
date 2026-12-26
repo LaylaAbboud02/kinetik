@@ -132,11 +132,14 @@ export default defineContentScript({
     let skipSilencePending = false;
 
     async function enableSkipSilence(el: HTMLVideoElement): Promise<void> {
-      skipSilencePending = false;
+      // Stays pending until it has started, so that switching videos while we
+      // wait carries the request over.
+      skipSilencePending = true;
       skipSilence.connect(el);
       await skipSilence.resume();
-      // A new video may have replaced this one while we waited.
-      if (video !== el) return;
+      // The user may have switched videos or turned it off while we waited.
+      if (video !== el || !skipSilencePending) return;
+      skipSilencePending = false;
       skipSilence.start(silenceThreshold, skipSilenceHooks);
       skipSilenceEnabled = true;
     }
@@ -146,13 +149,19 @@ export default defineContentScript({
      *   - Before the user has interacted with the page, an AudioContext stays
      *     suspended, and routing the video into it would silence the video.
      *   - Cross-origin media is never connected automatically, because it would
-     *     be muted until reload. That needs the popup's confirmation.
+     *     be muted until reload. That needs the popup's confirmation, after
+     *     which the video is already connected.
      * Called again on each event that could change either answer.
      */
     function startPendingSkipSilence(): void {
       if (!skipSilencePending || !video) return;
       if (!navigator.userActivation.hasBeenActive) return;
-      if (skipSilence.checkSupport(video) !== 'safe') return;
+      if (
+        !skipSilence.isConnected(video) &&
+        skipSilence.checkSupport(video) !== 'safe'
+      ) {
+        return;
+      }
       void enableSkipSilence(video).catch((error) => {
         console.error('[Kinetik] failed to start skip silence', error);
       });
@@ -202,8 +211,9 @@ export default defineContentScript({
     async function captureNote(): Promise<void> {
       if (!video) return;
       const timestamp = video.currentTime;
-      const wasPlaying = !video.paused;
-      if (wasPlaying) video.pause();
+      const el = video;
+      const wasPlaying = !el.paused;
+      if (wasPlaying) el.pause();
 
       const text = await promptForNote();
       if (text) {
@@ -219,7 +229,9 @@ export default defineContentScript({
         }
       }
 
-      if (wasPlaying) void video.play();
+      // Clicking another video cancels the note. Don't restart this one then,
+      // which would also take the controls back from the one just clicked.
+      if (wasPlaying && video === el) void el.play();
     }
 
     // --- Video detection (SPA- and shadow-DOM-safe) ---------------------
@@ -288,12 +300,18 @@ export default defineContentScript({
      * bindVideo never runs again, so watching for element changes alone misses
      * the new video entirely. We watch the element's source instead.
      */
-    function watchSource(el: HTMLVideoElement): () => void {
+    function watchSource(
+      el: HTMLVideoElement,
+      adoptFirst: boolean,
+    ): () => void {
       const onSourceEvent = () => {
         const src = el.currentSrc || el.src;
         if (!src || src === lastSrc) return; // same media, ignore
         lastSrc = src;
-        resetForNewMedia();
+        // A video the user switched to before it had a source: its first one
+        // isn't a change of media, so the speed carries over.
+        if (adoptFirst) adoptFirst = false;
+        else resetForNewMedia();
       };
       // These all fire when an element starts playing different content.
       el.addEventListener('loadstart', onSourceEvent);
@@ -312,50 +330,111 @@ export default defineContentScript({
       };
     }
 
-    function bindVideo(el: HTMLVideoElement): void {
+    /**
+     * Point every control at `el`. With `keepSpeed`, the user moved between
+     * videos that are both on the page, so their speed and skip silence go with
+     * them. Without it, `el` is new content and starts fresh.
+     */
+    function bindVideo(el: HTMLVideoElement, keepSpeed = false): void {
       if (video === el) return; // already bound to this exact element
-      // Detach everything tied to the element we're leaving. Skip silence's
-      // audio graph is bound to its original element and can't be moved, so we
-      // tear it down; the user re-enables it on the new video if they want it.
+      const wantsSkipSilence = skipSilenceEnabled || skipSilencePending;
+      // Before leaving, so a video we sped up through silence is put back.
+      skipSilence.stop(skipSilenceHooks);
+      skipSilence.release();
+      skipSilenceEnabled = false;
+      // Detach everything tied to the element we're leaving.
       detachLoop?.();
       detachSourceWatch?.();
       detachRateGuard?.();
-      skipSilence.teardown();
-      skipSilenceEnabled = false;
 
       video = el;
-      lastSrc = '';
-      resetForNewMedia();
+      if (keepSpeed) {
+        setLoop(EMPTY_LOOP); // old timestamps refer to the other video
+        setEffectiveRate(userSpeed);
+        lastSrc = el.currentSrc || el.src;
+        skipSilencePending = wantsSkipSilence;
+      } else {
+        lastSrc = '';
+        resetForNewMedia();
+      }
 
       detachLoop = abLoop.attach(video, () => loop);
-      detachSourceWatch = watchSource(video);
+      detachSourceWatch = watchSource(video, keepSpeed && !lastSrc);
 
       video.addEventListener('ratechange', guardRate);
       detachRateGuard = () => el.removeEventListener('ratechange', guardRate);
+
+      if (keepSpeed) startPendingSkipSilence();
     }
 
-    // Recursively search the document AND any open shadow roots for the first
-    // <video>. `querySelectorAll('*')` only returns a root's own elements, so
-    // at each element that hosts a shadow root we recurse into it.
-    function findVideoDeep(
+    // Every <video> in the document AND in any open shadow roots.
+    // `querySelectorAll('*')` only returns a root's own elements, so at each
+    // element that hosts a shadow root we recurse into it.
+    function findVideosDeep(
       root: Document | ShadowRoot = document,
-    ): HTMLVideoElement | null {
+      found: HTMLVideoElement[] = [],
+    ): HTMLVideoElement[] {
       for (const el of root.querySelectorAll<HTMLElement>('*')) {
-        if (el instanceof HTMLVideoElement) return el;
-        if (el.shadowRoot) {
-          const inner = findVideoDeep(el.shadowRoot);
-          if (inner) return inner;
-        }
+        if (el instanceof HTMLVideoElement) found.push(el);
+        if (el.shadowRoot) findVideosDeep(el.shadowRoot, found);
       }
-      return null;
+      return found;
     }
+
+    // --- Pages with several videos ---------------------------------------
+    // The controls follow the video the user last played or clicked.
+
+    /** Muted videos that start by themselves (previews, backgrounds) don't count. */
+    function isAudible(el: HTMLVideoElement): boolean {
+      return !el.muted && el.volume > 0;
+    }
+
+    /**
+     * Move to a video the user chose. The speed only carries over while the one
+     * we're leaving is still on the page: otherwise this is its replacement.
+     */
+    function switchTo(el: HTMLVideoElement): void {
+      bindVideo(el, video?.isConnected === true);
+    }
+
+    function onPlay(e: Event): void {
+      const el = e.composedPath()[0];
+      if (el instanceof HTMLVideoElement && isAudible(el)) switchTo(el);
+    }
+
+    /**
+     * Media events don't leave a shadow root, so the document listener below
+     * can't hear them there: listen on each video too. Adding the same listener
+     * twice does nothing.
+     */
+    function watchVideos(videos = findVideosDeep()): void {
+      for (const el of videos) el.addEventListener('play', onPlay);
+    }
+
+    document.addEventListener('play', onPlay, true);
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!video) return;
+        // Runs before the click starts playback, so a video added to a shadow
+        // root since the last look is heard when it does.
+        watchVideos();
+        const el = e.composedPath()[0];
+        if (el instanceof HTMLVideoElement) switchTo(el);
+      },
+      true,
+    );
 
     function tryFindVideo(): void {
       // Fast path first: a plain top-level query covers the common case
       // cheaply. Only pay for the deep shadow-DOM walk if that misses.
-      const el = document.querySelector('video') ?? findVideoDeep();
+      let videos = [...document.querySelectorAll('video')];
+      if (videos.length === 0) videos = findVideosDeep();
+      // One that's already being watched, otherwise the first on the page.
+      const el = videos.find((v) => !v.paused && isAudible(v)) ?? videos[0];
       if (el) {
         bindVideo(el);
+        watchVideos();
         stopPolling(); // found it — no need to keep scanning
       }
     }
@@ -447,6 +526,9 @@ export default defineContentScript({
     }
 
     function onKeyDown(e: KeyboardEvent): void {
+      // A keyboard press can start playback too (see the pointerdown listener).
+      if (video && !e.repeat && !shouldIgnoreKey(e)) watchVideos();
+
       // No video in this frame: leave every key to the page. With allFrames,
       // this script also runs in ad/chat/embed iframes, which must not swallow
       // shortcuts or flash a speed badge for a video they don't have.
@@ -514,7 +596,8 @@ export default defineContentScript({
             enabled: skipSilenceEnabled,
             threshold: silenceThreshold,
             supported: video
-              ? skipSilence.checkSupport(video) !== 'cross-origin'
+              ? skipSilence.isConnected(video) ||
+                skipSilence.checkSupport(video) !== 'cross-origin'
               : false,
             contextSuspended: skipSilence.isSuspended(),
             amplitude: skipSilence.readAmplitude(),

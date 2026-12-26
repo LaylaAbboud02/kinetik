@@ -20,6 +20,9 @@ propose a fix. Don't silently work around it.
   the options page. Sites with no saved profile start at 1x.
 - **A-B loop:** repeats a section. Kept in memory only, cleared on reload.
 - **Timestamped notes:** saved per video. Clicking a note jumps to its time.
+- **Several videos on a page:** the controls follow the one last played or
+  clicked. Speed and skip silence go with it, and a loop is cleared. A muted
+  video that starts by itself doesn't take over.
 
 Default shortcuts mirror Video Speed Controller and can be changed in options:
 
@@ -76,6 +79,8 @@ code belongs in `utils/`.
   `<mux-player>`). A `MutationObserver` alone can't see into shadow roots, so
   detection also uses a recursive search of open shadow roots and a ~1s poll
   that runs only while no video is bound.
+- **Play events in shadow roots.** They don't reach `document`, so each video
+  also gets its own listener, added again on every click or key press.
 - **Iframes.** The content script runs in all frames, because some sites embed
   their player (Microsoft Learn). Frames without a video must leave keys alone.
 - **Video keys.** A page URL doesn't reliably identify a video. Add special
@@ -107,8 +112,9 @@ opened. `test:e2e` runs the production build first.
 Playwright tests run against the built extension:
 
 1. **Local fixture pages, on every PR in GitHub Actions.** They cover a normal
-   video, one in an open shadow root, one in an iframe, one swapped without a
-   page reload, and a clip with a silent gap. New features need a test here.
+   video, one in an open shadow root, one in an iframe, several on one page, one
+   swapped without a page reload, and a clip with a silent gap. New features
+   need a test here.
 2. **Smoke checks on a few public sites, on a schedule (not built yet).** These
    must never block a PR: ads, consent banners and bot detection make them
    unreliable.

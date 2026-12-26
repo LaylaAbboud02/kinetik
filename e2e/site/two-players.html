@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Two players in shadow roots</title>
+  </head>
+  <body>
+    <test-player></test-player>
+    <test-player></test-player>
+    <script>
+      customElements.define(
+        "test-player",
+        class extends HTMLElement {
+          connectedCallback() {
+            this.attachShadow({ mode: "open" }).innerHTML =
+              `<video src="/media/tone.webm" width="320" height="180"></video>`;
+          }
+        },
+      );
+    </script>
+  </body>
+</html>
